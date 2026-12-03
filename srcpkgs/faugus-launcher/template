@@ -1,6 +1,6 @@
 # Template file for 'faugus-launcher'
 pkgname=faugus-launcher
-version=2.5.9
+version=2.6.1
 revision=1
 archs="x86_64"
 create_wrksrc=yes
@@ -12,7 +12,7 @@ maintainer="Sn0whax <47508022+Sn0whax@users.noreply.github.com>"
 license="MIT"
 homepage="https://github.com/Faugus/faugus-launcher"
 distfiles="https://github.com/Faugus/faugus-launcher/releases/download/${version}/faugus-launcher_${version}-1_all.deb"
-checksum="183545cc66ebacac446075cbe60f96b7b66f21bf4706cfe471947efff56d97e1"
+checksum="d4f5a16bed942a3421ac6a5e310f78be7a25721c9aec184690812ac0778593a6"
 
 do_install() {
 	local sitelib
