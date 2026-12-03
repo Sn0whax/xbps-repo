@@ -10,11 +10,11 @@ homepage="https://github.com/CachyOS/linux-cachyos"
 arch="x86_64"
 _srcname="cachyos-${version}-${revision}"
 # NVIDIA open-gpu kernel module version (built as the nvidia-open subpackage).
-_nvver=620.73.04
+_nvver=620.85.02
 distfiles="https://github.com/CachyOS/linux/archive/refs/tags/${_srcname}.tar.gz
  https://github.com/NVIDIA/open-gpu-kernel-modules/archive/refs/tags/${_nvver}.tar.gz"
 checksum="ad9808199b91c42aa74778b22c0bc000004f639af6fc355a8304edc11ea90db7
- 1397e8eff72bbaff1c2edd7a07fb7454912f2bb5629c2b047add3b7ed43bbac9"
+ afdbd06c129d83834caee49d9764ac8fe0afb2dd07e6030db776ef18befaad58"
 
 create_wrksrc=yes
 wrksrc="${pkgname}-${version}"
