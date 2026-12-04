@@ -1,6 +1,6 @@
 # Template file for 'tutanota-desktop'
 pkgname=tutanota-desktop
-version=373.261126.0
+version=375.261202.1
 revision=1
 
 archs="x86_64"
@@ -10,7 +10,7 @@ license="GPL-3.0-only"
 homepage="https://tuta.com/"
 changelog="https://github.com/tutao/tutanota/releases"
 distfiles="https://github.com/tutao/tutanota/releases/download/tutanota-desktop-release-${version}/tutanota-desktop-${version}-unpacked-linux.tar.gz"
-checksum="5ba83724197a55ca88cb0015ade7ab389cb4ddcfd27f83f1cb66fa7829ec728d"
+checksum="70cb46f82d13f9a4663026a6535c3d9db6edc3c0768c810e92bcadaa97764b6e"
 
 do_install() {
 	vmkdir usr/lib/tutanota-desktop
