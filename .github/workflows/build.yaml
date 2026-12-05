@@ -151,7 +151,28 @@ jobs:
           chown -R builder:builder ~/packages ~/hostdir
           cd void-packages
           for pkg in ${{ steps.sel.outputs.to_build }}; do
-            sudo -Eu builder ./xbps-src -j"$(nproc)" -s -H ~/hostdir pkg "$pkg"
+            log="/tmp/build-${pkg}.log"
+            ok=no
+            for attempt in 1 2 3; do
+              echo "::group::build ${pkg} (attempt ${attempt}/3)"
+              sudo -Eu builder ./xbps-src -j"$(nproc)" -s -H ~/hostdir pkg "$pkg" 2>&1 | tee "$log"
+              rc=${PIPESTATUS[0]}
+              echo "::endgroup::"
+              if [ "$rc" -eq 0 ]; then ok=yes; break; fi
+              # Only retry transient download hiccups (codeload tarball fetches
+              # do fail with "Unknown HTTP error" now and then); a real compile
+              # error must fail fast because kernel builds take hours.
+              if [ "$attempt" -lt 3 ] && grep -qE "failed to fetch|Unknown HTTP error|Unable to resolve|Connection (reset|refused|timed out)|Temporary failure in name resolution" "$log"; then
+                echo "::warning::transient error building ${pkg}; retrying in 60s"
+                sleep 60
+                continue
+              fi
+              break
+            done
+            if [ "$ok" != yes ]; then
+              echo "::error::build failed for ${pkg} (see the log above)"
+              exit 1
+            fi
           done
           if [ -d ~/hostdir/binpkgs ]; then
             find ~/hostdir/binpkgs -type f -regex ".+[.]xbps" -exec cp -t ~/packages {} +

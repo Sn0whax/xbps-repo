@@ -53,7 +53,34 @@ do_configure() {
 do_build() {
 	cd "${wrksrc}/linux-${_srcname}"
 	export RUSTC_BOOTSTRAP=1
+	# CachyOS' zstd has an AVX2 fast path (#if defined(__AVX2__)) that
+	# #includes <immintrin.h>. Kernel Kbuild compiles everything with clang
+	# under -nostdinc (LLVM=1), so clang's resource directory (where that
+	# header lives) is not searched - the x86-64-v3 build defines __AVX2__
+	# and dies with "fatal error: 'immintrin.h' file not found". Make the
+	# header reachable explicitly; if the toolchain really has none, drop
+	# the AVX2 fast path instead of failing the whole kernel build.
+	local _clangres
+	_clangres="$(clang -print-file-name=include 2>/dev/null)" || _clangres=""
+	if [ -n "${_clangres}" ] && [ -f "${_clangres}/immintrin.h" ]; then
+	export KCFLAGS="${KCFLAGS} -isystem ${_clangres}"
+	msg_normal "kernel build: KCFLAGS += -isystem ${_clangres}\n"
+	else
+	sed -i 's|^#if defined(__AVX2__)$|#if defined(__AVX2__) \&\& !defined(__clang__)|' \
+	"${wrksrc}/linux-${_srcname}/lib/zstd/compress/zstd_compress.c"
+	msg_normal "kernel build: zstd AVX2 fast path disabled for clang (no immintrin.h)\n"
+	fi
+	
 	make LLVM=1 ${makejobs} 2>&1 | tee "${XBPS_SRCDISTDIR}/build-${pkgname}-${version}.log"
+
+# Piping make to tee masks its exit status, so a failed kernel build used
+# to run on for an hour and then die in the NVIDIA step with a confusing
+# "The Module.symvers file is missing" error. A kernel build that really
+# completed always leaves Module.symvers behind (modpost).
+if [ ! -f "${wrksrc}/linux-${_srcname}/Module.symvers" ]; then
+msg_normal "kernel build FAILED - see ${XBPS_SRCDISTDIR}/build-${pkgname}-${version}.log\n"
+exit 1
+fi
 
 	# --- NVIDIA open kernel module, built against the freshly built in-tree
 	# --- kernel. CachyOS recipe: clear userspace hardening flags (raw ld
