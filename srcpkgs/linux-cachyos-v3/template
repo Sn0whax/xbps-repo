@@ -1,8 +1,8 @@
 # Template file for 'linux-cachyos'
 pkgname=linux-cachyos-v3
-version=7.3.7
-revision=2
-_srcrel=2
+version=7.3.8
+revision=1
+_srcrel=1
 short_desc="Linux kernel with CachyOS patches (BORE scheduler, LRU_GEN) - x86-64-v3 optimized"
 maintainer="Sn0whax <Sn0whax@noemail.net>"
 license="GPL-2.0-only"
@@ -13,7 +13,7 @@ _srcname="cachyos-${version}-${_srcrel}"
 _nvver=620.85.02
 distfiles="https://github.com/CachyOS/linux/archive/refs/tags/${_srcname}.tar.gz
  https://github.com/NVIDIA/open-gpu-kernel-modules/archive/refs/tags/${_nvver}.tar.gz"
-checksum="ed31d94401ff97550f188534b93bda57dcda1e8767e011ab9ed46a56ffabc548
+checksum="c0d2fb9973e7bde285829e294d02b56a35b610d8bb7262761be23567e5dc360d
  afdbd06c129d83834caee49d9764ac8fe0afb2dd07e6030db776ef18befaad58"
 
 create_wrksrc=yes
