@@ -65,20 +65,36 @@ jobs:
               -e "s/^revision=.*/revision=$rev/" \
               "$t"
 
-            # checksum may be a MULTI-LINE, quoted, dual-distfile block
-            # (kernel + nvidia). Replace ONLY the first sha256 inside the
-            # checksum="..." block — keep the quotes and the nvidia hash.
-            # bump_nvopen.py owns the second (nvidia) checksum.
-            awk -v new="$sum" '
+            # checksum comes in two shapes in this repo:
+            #   * MULTI-LINE quoted block   checksum="hash1 hash2"  (kernel + nvidia distfiles)
+            #   * SINGLE unquoted line      checksum=<hex>          (nvidia, nlohmann-json, ...)
+            # Rewrite the first sha256 of a quoted block (keeping the quotes and
+            # any second/nvidia hash — bump_nvopen.py owns that one), or the whole
+            # unquoted line. If NEITHER shape matched, abort and revert: a version
+            # bump carrying a stale checksum is worse than no bump, because the
+            # template then differs from what CI can actually fetch and the leg
+            # fails forever without ever being retried (nvidia 620.85.02, Dec 1).
+            if ! awk -v new="$sum" '
               !done {
-                if (!inblk && $0 ~ /^checksum="/) inblk=1
+                if (!inblk && $0 ~ /^checksum="/) {
+                  inblk=1
+                } else if (!inblk && $0 ~ /^checksum=[0-9a-fA-F]{64}[[:space:]]*$/) {
+                  print "checksum=" new; done=1; next
+                }
                 if (inblk && match($0, /[0-9a-f]{64}/)) {
                   $0 = substr($0,1,RSTART-1) new substr($0,RSTART+RLENGTH)
                   done=1
                 }
               }
               { print }
-            ' "$t" > "$t.awk" && mv "$t.awk" "$t"
+              END { if (!done) exit 1 }
+            ' "$t" > "$t.awk"; then
+              rm -f "$t.awk"
+              echo "::error::$pkg: no checksum line matched — reverted $cur_v-$cur_r -> $v-$rev"
+              git checkout -- "$t"
+              return 0
+            fi
+            mv "$t.awk" "$t"
 
             echo "$pkg: BUMPED $cur_v-$cur_r -> $v-$rev  (sum $sum)"
           }
