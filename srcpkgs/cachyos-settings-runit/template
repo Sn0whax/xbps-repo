@@ -31,5 +31,3 @@ do_install() {
 	# ── helper: fetch CachyOS ananicy rules into /etc/ananicy.d ──
 	vbin "${FILESDIR}/fetch-ananicy-rules.sh" cachyos-fetch-ananicy-rules
 }
-
-# ci-smoke-test
