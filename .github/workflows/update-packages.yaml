@@ -34,8 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          token: ${{ secrets.CI_PAT }}
 
       - name: Update all templates
         id: update
@@ -283,6 +281,8 @@ jobs:
 
       - name: Commit updates
         shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
           set -uo pipefail
           if git diff --quiet -- srcpkgs; then
@@ -294,6 +294,13 @@ jobs:
           branch="$(git rev-parse --abbrev-ref HEAD)"   # push to whatever we checked out
           git add srcpkgs
           git commit -m 'Update package templates'
+          # --- deploy-key auth: repo-scoped SSH push, no PAT needed ---
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -t ed25519,ecdsa,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git remote set-url origin "git@github.com:${{ github.repository }}.git"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
           # Rebase-and-push with retries to survive a race with the kernel workflow.
           for i in 1 2 3 4 5; do
             if git pull --rebase --autostash origin "$branch" \
