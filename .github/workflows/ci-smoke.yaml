@@ -1,0 +1,27 @@
+name: CI Smoke (deploy key)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Push template comment via deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -u
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -t ed25519,ecdsa,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git remote set-url origin "git@github.com:${{ github.repository }}.git"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
+          git config user.name 'ci-smoke'
+          git config user.email 'ci-smoke@users.noreply.github.com'
+          printf '\n# ci-smoke-test\n' >> srcpkgs/cachyos-settings-runit/template
+          git add srcpkgs/cachyos-settings-runit/template
+          git commit -m 'ci: deploy-key push smoke test (will be reverted)'
+          git push origin HEAD:main
