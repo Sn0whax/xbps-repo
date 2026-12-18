@@ -31,3 +31,5 @@ do_install() {
 	rm -f ${DESTDIR}/opt/${pkgname}/libEGL.so
 	rm -f ${DESTDIR}/opt/${pkgname}/libGLESv2.so
 }
+
+# Note: upstream ships prebuilt Chromium binaries; do_install only repackages the tarball.

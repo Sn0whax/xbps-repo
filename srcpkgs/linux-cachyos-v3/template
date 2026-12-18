@@ -1,4 +1,4 @@
-# Template file for 'linux-cachyos-v3'
+# Template file for 'linux-cachyos-v3' (x86-64-v3 microarchitecture-optimized build)
 pkgname=linux-cachyos-v3
 version=7.3.9
 revision=1
