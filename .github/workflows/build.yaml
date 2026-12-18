@@ -155,16 +155,23 @@ jobs:
             ok=no
             for attempt in 1 2 3; do
               echo "::group::build ${pkg} (attempt ${attempt}/3)"
-              sudo -Eu builder ./xbps-src -j"$(nproc)" -s -H ~/hostdir pkg "$pkg" 2>&1 | tee "$log"
-              rc=${PIPESTATUS[0]}
+              # The runner executes this script as `bash -e -o pipefail`: a failing
+              # `xbps-src | tee` pipeline would kill the ENTIRE step right here,
+              # before rc= and the retry logic below ever ran. That is why the
+              # retry never fired on Dec 18 (kernel distfile "Unknown HTTP error"
+              # ended the run 8ms after xbps-src died). `|| rc=$?` makes the
+              # pipeline errexit-exempt; under pipefail $? is the last non-zero
+              # status (xbps-src's — or tee's, which we also want to catch).
+              rc=0
+              sudo -Eu builder ./xbps-src -j"$(nproc)" -s -H ~/hostdir pkg "$pkg" 2>&1 | tee "$log" || rc=$?
               echo "::endgroup::"
               if [ "$rc" -eq 0 ]; then ok=yes; break; fi
               # Only retry transient download hiccups (codeload tarball fetches
               # do fail with "Unknown HTTP error" now and then); a real compile
               # error must fail fast because kernel builds take hours.
               if [ "$attempt" -lt 3 ] && grep -qE "failed to fetch|Unknown HTTP error|Unable to resolve|Connection (reset|refused|timed out)|Temporary failure in name resolution" "$log"; then
-                echo "::warning::transient error building ${pkg}; retrying in 60s"
-                sleep 60
+                echo "::warning::transient error building ${pkg}; retrying in $((60 * attempt))s"
+                sleep $((60 * attempt))
                 continue
               fi
               break
