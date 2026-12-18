@@ -43,14 +43,23 @@ jobs:
             # tag that actually exists.
             local url u
             url="$(
+              # Force BOTH version AND revision to the NEW values: the file still
+              # holds the OLD revision at this point, and the base kernel template
+              # builds its tag as cachyos-${version}-${revision} — with a stale
+              # revision this expands to a tag that does not exist (Dec 18: new
+              # 7.3.9 pkgrel=1 expanded with stale revision=2 ->
+              # cachyos-7.3.9-2.tar.gz -> 404 -> bump silently skipped).
               eval "$(grep -E '^(version|revision|_[A-Za-z0-9_]+)=' "$t" \
-                      | sed "s/^version=.*/version=$v/")"
+                      | sed -e "s/^version=.*/version=$v/" -e "s/^revision=.*/revision=$rev/")"
               u="$(sed -n 's/^distfiles=//p' "$t" | head -1 | tr -d '\"')"
               eval "u=\"$u\""
               printf '%s' "$u"
             )"
 
-            if ! curl --retry 4 --retry-all-errors -fL "$url" -o "$tmp/$pkg.src"; then
+            # Plain --retry (transient 408/429/5xx only). NOT --retry-all-errors:
+            # a 404 here means the tag genuinely does not exist — hammering it 5x
+            # burns a minute and can tip GitHub into 429 rate-limiting (Dec 18).
+            if ! curl --retry 4 -fL "$url" -o "$tmp/$pkg.src"; then
               echo "$pkg: fetch failed ($url) — skip"
               return 0
             fi
@@ -164,7 +173,23 @@ jobs:
             fi
 
             echo "$pkg: source tag cachyos-$ver-$srcrel  (revision/pkgrel=$pkgrel)"
+            local before_v before_r after_v after_r
+            before_v="$(sed -n 's/^version=//p' "$t")"
+            before_r="$(sed -n 's/^revision=//p' "$t")"
             bump "$pkg" "$ver" "$pkgrel"
+            after_v="$(sed -n 's/^version=//p' "$t")"
+            after_r="$(sed -n 's/^revision=//p' "$t")"
+            # If bump() skipped (404/429 fetch, checksum abort, up-to-date), the
+            # _srcrel write above is a PHANTOM diff: the effective package state
+            # did not change, but git would still see a template change and
+            # trigger a pointless full rebuild (Dec 18: _srcrel 2->1 with
+            # version/revision untouched rebuilt the already-released 7.3.7_2,
+            # which then died on a transient distfile fetch). Revert so only
+            # effective bumps ever reach git.
+            if [ "$after_v" = "$before_v" ] && [ "$after_r" = "$before_r" ]; then
+              git checkout -- "$t"
+              echo "$pkg: bump skipped — reverted phantom _srcrel-only edit"
+            fi
           }
 
           base_tag="$(detect_repo x86_64    cachyos)"
