@@ -1,4 +1,4 @@
-# Template file for 'linux-cachyos'
+# Template file for 'linux-cachyos-v3'
 pkgname=linux-cachyos-v3
 version=7.3.9
 revision=1
