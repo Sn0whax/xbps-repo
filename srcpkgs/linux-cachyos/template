@@ -11,9 +11,9 @@ arch="x86_64"
 _srcname="cachyos-${version}-${revision}"
 # NVIDIA open-gpu kernel module version (built as the nvidia-open subpackage).
 _nvver=620.85.02
-distfiles="https://github.com/CachyOS/linux/archive/refs/tags/${_srcname}.tar.gz
+distfiles="https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz
  https://github.com/NVIDIA/open-gpu-kernel-modules/archive/refs/tags/${_nvver}.tar.gz"
-checksum="6fd1bcfc238197792cd27a2b04d61f21122a4e15623894e37df0041966d76f5f
+checksum="f3542d67691f0a713ab677adafaec3398deafcd2d0d6c6c5de5a587e1b0ac4c8
  afdbd06c129d83834caee49d9764ac8fe0afb2dd07e6030db776ef18befaad58"
 
 create_wrksrc=yes
@@ -43,7 +43,7 @@ export KBUILD_BUILD_USER=voidlinux
 export KBUILD_BUILD_HOST=voidlinux
 
 do_configure() {
-	cd "${wrksrc}/linux-${_srcname}"
+	cd "${wrksrc}/${_srcname}"
 	# customized config
 	cp "${FILESDIR}/config" .config
 	scripts/config -e CACHY -e SCHED_BORE -e LTO_CLANG_THIN -d LTO_NONE -d LTO_CLANG_FULL
@@ -51,7 +51,7 @@ do_configure() {
 }
 
 do_build() {
-	cd "${wrksrc}/linux-${_srcname}"
+	cd "${wrksrc}/${_srcname}"
 	export RUSTC_BOOTSTRAP=1
 	# CachyOS' zstd has an AVX2 fast path (#if defined(__AVX2__)) that
 	# #includes <immintrin.h>. Kernel Kbuild compiles everything with clang
@@ -67,7 +67,7 @@ do_build() {
 	msg_normal "kernel build: KCFLAGS += -isystem ${_clangres}\n"
 	else
 	sed -i 's|^#if defined(__AVX2__)$|#if defined(__AVX2__) \&\& !defined(__clang__)|' \
-	"${wrksrc}/linux-${_srcname}/lib/zstd/compress/zstd_compress.c"
+	"${wrksrc}/${_srcname}/lib/zstd/compress/zstd_compress.c"
 	msg_normal "kernel build: zstd AVX2 fast path disabled for clang (no immintrin.h)\n"
 	fi
 	
@@ -77,7 +77,7 @@ do_build() {
 # to run on for an hour and then die in the NVIDIA step with a confusing
 # "The Module.symvers file is missing" error. A kernel build that really
 # completed always leaves Module.symvers behind (modpost).
-if [ ! -f "${wrksrc}/linux-${_srcname}/Module.symvers" ]; then
+if [ ! -f "${wrksrc}/${_srcname}/Module.symvers" ]; then
 msg_normal "kernel build FAILED - see ${XBPS_SRCDISTDIR}/build-${pkgname}-${version}.log\n"
 exit 1
 fi
@@ -88,13 +88,13 @@ fi
 	local _nvsrc="${wrksrc}/open-gpu-kernel-modules-${_nvver}"
 	msg_normal "Building NVIDIA open modules (${_nvver}) against in-tree kernel...\n"
 	CFLAGS= CXXFLAGS= LDFLAGS= make -C "${_nvsrc}" modules \
-		SYSSRC="${wrksrc}/linux-${_srcname}" SYSOUT="${wrksrc}/linux-${_srcname}" \
+		SYSSRC="${wrksrc}/${_srcname}" SYSOUT="${wrksrc}/${_srcname}" \
 		IGNORE_CC_MISMATCH=yes IGNORE_PREEMPT_RT_PRESENCE=1 \
 		CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 ${makejobs}
 }
 
 do_install() {
-	cd "${wrksrc}/linux-${_srcname}"
+	cd "${wrksrc}/${_srcname}"
 	local _kernver
 	_kernver="$(make -s kernelrelease)"
 
